@@ -1,0 +1,60 @@
+---
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: Latest
+
+# Layout
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+NamespaceIndentation: None
+FixNamespaceComments: true
+IndentCaseLabels: true
+IndentPPDirectives: AfterHash
+
+# Braces & short constructs
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
+AllowShortLambdasOnASingleLine: All
+AllowShortEnumsOnASingleLine: false
+AlwaysBreakTemplateDeclarations: Yes
+
+# Alignment
+PointerAlignment: Left
+ReferenceAlignment: Pointer
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+AlignTrailingComments: true
+AlignOperands: Align
+AlignAfterOpenBracket: Align
+
+# Constructors / params
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: CurrentLine
+BinPackArguments: false
+BinPackParameters: false
+
+# Misc
+SpaceAfterTemplateKeyword: true
+SpaceBeforeParens: ControlStatements
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+SeparateDefinitionBlocks: Always
+
+# Includes: <std> / <third-party> / "project"
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<[a-z_]+>$'          # C++ standard library
+    Priority: 1
+  - Regex: '^<.*>$'               # system / third-party
+    Priority: 2
+  - Regex: '^".*"$'               # project headers
+    Priority: 3
+...
