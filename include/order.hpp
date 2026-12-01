@@ -36,9 +36,20 @@ enum class Side : uint8_t {
 class Order {
 private:
     Id _id;
-    Quantity _orig_quantity;
-    Quantity _remaining_quantity;
+    Id _owner;
+    Quantity _init_quantity;
+    Quantity _sold_quantity;
     Price _price;
     OrderType _type;
     TimeInForce _tif;
+
+public:
+    Order(Id id, Id owner, Quantity init_quantity, Price price, OrderType type, TimeInForce tif)
+        : _id(id),
+          _owner(owner),
+          _init_quantity(init_quantity),
+          _sold_quantity(0),
+          _price(price),
+          _type(type),
+          _tif(tif) {}
 };
