@@ -79,11 +79,7 @@ public:
 
     TimeInForce getTif() const noexcept { return tif_; }
 
-    Quantity fill(Quantity quant) {
-        if (quant > rem_quantity_)
-            throw "Fill qunatity exceeds remaining quantity";
-        return rem_quantity_ -= quant;
-    }
+    Quantity fill(Quantity quant) noexcept { return rem_quantity_ -= quant; }
 };
 
 using OrderPointer = std::unique_ptr<Order>;
