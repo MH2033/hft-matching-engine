@@ -81,7 +81,7 @@ public:
 
     Quantity fill(Quantity quant) {
         if (quant > rem_quantity_)
-            throw "Cannot fill order exceeding its quantity";
+            throw "Fill qunatity exceeds remaining quantity";
         return rem_quantity_ -= quant;
     }
 };
