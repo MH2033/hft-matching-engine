@@ -40,6 +40,21 @@ Trades OrderBook::matchLimit(OrderPointer order) {
     return trades;
 }
 
+AddResult OrderBook::addOrder(OrderPointer order) {
+    if (order->getType() != OrderType::Limit || order->getTif() != TimeInForce::GTC)
+        return {AddStatus::Rejected, {}};
+    if (order->getRemainingQuantity() == 0 || order_index_.contains(order->getId()))
+        return {AddStatus::Rejected, {}};
+
+    Trades trades = matchLimit(order);
+
+    if (order->getRemainingQuantity() == 0)
+        return {AddStatus::Filled, std::move(trades)};
+    if (trades.empty())
+        return {AddStatus::Resting, std::move(trades)};
+    return {AddStatus::PartiallyFilled, std::move(trades)};
+}
+
 void OrderBook::rest(OrderPointer order) {
     auto id = order->getId();
     auto price = order->getPrice();
