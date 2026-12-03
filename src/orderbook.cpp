@@ -3,6 +3,7 @@
 template <typename BookSide>
 Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     Trades trades;
+    trades.reserve(10);
     auto taker_side = order->getSide();
     auto taker_price = order->getPrice();
 
