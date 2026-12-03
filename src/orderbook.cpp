@@ -32,8 +32,8 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
 }
 
 Trades OrderBook::matchLimit(OrderPointer order) {
-    Trades trades = order->getSide() == Side::Ask ? matchAgainst(bids_, order)
-                                                  : matchAgainst(asks_, order);
+    Trades trades =
+        order->getSide() == Side::Ask ? matchAgainst(bids_, order) : matchAgainst(asks_, order);
 
     if (order->getRemainingQuantity() > 0)
         rest(order);
@@ -62,4 +62,27 @@ void OrderBook::rest(OrderPointer order) {
     auto& level = order->getSide() == Side::Bid ? bids_.try_emplace(price, price).first->second
                                                 : asks_.try_emplace(price, price).first->second;
     order_index_.emplace(id, level.add(std::move(order)));
+}
+
+OrderResult OrderBook::cancelOrder(Id order_id) {
+    auto index_it = order_index_.find(order_id);
+    if (index_it == order_index_.end())
+        return {OrderStatus::Rejected, {}};
+
+    auto order_it = index_it->second;
+    auto price = (*order_it)->getPrice();
+    if ((*order_it)->getSide() == Side::Ask) {
+        auto level_it = asks_.find(price);
+        level_it->second.remove(order_it);
+        if (level_it->second.empty())
+            asks_.erase(level_it);
+    } else {
+        auto level_it = bids_.find(price);
+        level_it->second.remove(order_it);
+        if (level_it->second.empty())
+            bids_.erase(level_it);
+    }
+
+    order_index_.erase(index_it);
+    return {OrderStatus::Cancelled, {}};
 }
