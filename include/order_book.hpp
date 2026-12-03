@@ -5,24 +5,33 @@
 #include <unordered_map>
 #include <vector>
 
-#include "order_result.hpp"
 #include "level.hpp"
 #include "order.hpp"
+#include "order_result.hpp"
 #include "trade.hpp"
+
+struct PriceCompare {
+    Side side;
+
+    bool operator()(Price a, Price b) const noexcept { return side == Side::Bid ? a > b : b > a; }
+};
+
+using BookSide = std::map<Price, Level, PriceCompare>;
 
 class OrderBook {
 private:
-    std::map<Price, Level, std::greater<Price>> bids_;
-    std::map<Price, Level, std::less<Price>> asks_;
+    BookSide bids_{PriceCompare{Side::Bid}};
+    BookSide asks_{PriceCompare{Side::Ask}};
     std::unordered_map<Id, OrderPointers::iterator> order_index_;
 
-    static constexpr bool canMatch(Side taker_side, Price taker_price, Price maker_price) noexcept {
-        if (taker_side == Side::Ask)
-            return taker_price <= maker_price;
-        return taker_price >= maker_price;
+    BookSide& book(Side side) noexcept { return side == Side::Bid ? bids_ : asks_; }
+
+    BookSide& opposite(Side side) noexcept { return side == Side::Bid ? asks_ : bids_; }
+
+    static bool canMatch(const BookSide& book, Price taker_price, Price maker_price) noexcept {
+        return !book.key_comp()(taker_price, maker_price);
     }
 
-    template <typename BookSide>
     Trades matchAgainst(BookSide& opposite, const OrderPointer& order);
     Trades matchLimit(OrderPointer order);
     void rest(OrderPointer order);

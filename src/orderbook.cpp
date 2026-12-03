@@ -1,6 +1,5 @@
 #include "order_book.hpp"
 
-template <typename BookSide>
 Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     Trades trades;
     trades.reserve(10);
@@ -10,7 +9,7 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     auto level_it = opposite.begin();
     while (level_it != opposite.end() && order->getRemainingQuantity() > 0) {
         auto& [level_price, level] = *level_it;
-        if (!canMatch(taker_side, taker_price, level_price))
+        if (!canMatch(opposite, taker_price, level_price))
             break;
 
         while (!level.empty() && order->getRemainingQuantity() > 0) {
@@ -32,8 +31,7 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
 }
 
 Trades OrderBook::matchLimit(OrderPointer order) {
-    Trades trades =
-        order->getSide() == Side::Ask ? matchAgainst(bids_, order) : matchAgainst(asks_, order);
+    Trades trades = matchAgainst(opposite(order->getSide()), order);
 
     if (order->getRemainingQuantity() > 0)
         rest(order);
@@ -59,8 +57,7 @@ OrderResult OrderBook::addOrder(OrderPointer order) {
 void OrderBook::rest(OrderPointer order) {
     auto id = order->getId();
     auto price = order->getPrice();
-    auto& level = order->getSide() == Side::Bid ? bids_.try_emplace(price, price).first->second
-                                                : asks_.try_emplace(price, price).first->second;
+    auto& level = book(order->getSide()).try_emplace(price, price).first->second;
     order_index_.emplace(id, level.add(std::move(order)));
 }
 
@@ -70,18 +67,11 @@ OrderResult OrderBook::cancelOrder(Id order_id) {
         return {OrderStatus::Rejected, {}};
 
     auto order_it = index_it->second;
-    auto price = (*order_it)->getPrice();
-    if ((*order_it)->getSide() == Side::Ask) {
-        auto level_it = asks_.find(price);
-        level_it->second.remove(order_it);
-        if (level_it->second.empty())
-            asks_.erase(level_it);
-    } else {
-        auto level_it = bids_.find(price);
-        level_it->second.remove(order_it);
-        if (level_it->second.empty())
-            bids_.erase(level_it);
-    }
+    auto& side = book((*order_it)->getSide());
+    auto level_it = side.find((*order_it)->getPrice());
+    level_it->second.remove(order_it);
+    if (level_it->second.empty())
+        side.erase(level_it);
 
     order_index_.erase(index_it);
     return {OrderStatus::Cancelled, {}};
