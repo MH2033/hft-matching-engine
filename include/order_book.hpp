@@ -15,6 +15,17 @@ private:
     std::map<Price, Level, std::less<Price>> asks_;
     std::unordered_map<Id, OrderPointers::iterator> order_index_;
 
+    static constexpr bool canMatch(Side taker_side, Price taker_price, Price maker_price) noexcept {
+        if (taker_side == Side::Ask)
+            return taker_price <= maker_price;
+        return taker_price >= maker_price;
+    }
+
+    template <typename BookSide>
+    Trades matchAgainst(BookSide& opposite, const OrderPointer& order);
+    Trades matchLimit(OrderPointer order);
+    void rest(OrderPointer order);
+
 public:
     Trades addOrder(OrderPointer order);
     Trades modifyOrder(Id order_id);
