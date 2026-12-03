@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "add_result.hpp"
+#include "order_result.hpp"
 #include "level.hpp"
 #include "order.hpp"
 #include "trade.hpp"
@@ -28,7 +28,7 @@ private:
     void rest(OrderPointer order);
 
 public:
-    AddResult addOrder(OrderPointer order);
-    Trades modifyOrder(Id order_id);
-    void cancelOrder(Id order_id);
+    OrderResult addOrder(OrderPointer order);
+    OrderResult modifyOrder(Id order_id);
+    OrderResult cancelOrder(Id order_id);
 };

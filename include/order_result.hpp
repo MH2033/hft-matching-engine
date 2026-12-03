@@ -3,14 +3,16 @@
 
 #include "trade.hpp"
 
-enum class AddStatus : uint8_t {
+enum class OrderStatus : uint8_t {
     Rejected,
     Resting,
     PartiallyFilled,
-    Filled
+    Filled,
+    Modified,
+    Cancelled
 };
 
-struct AddResult {
-    AddStatus status;
+struct OrderResult {
+    OrderStatus status;
     Trades trades;
 };
