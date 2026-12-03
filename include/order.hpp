@@ -82,5 +82,5 @@ public:
     Quantity fill(Quantity quant) noexcept { return rem_quantity_ -= quant; }
 };
 
-using OrderPointer = std::unique_ptr<Order>;
+using OrderPointer = std::shared_ptr<Order>;
 using OrderPointers = std::list<OrderPointer>;
