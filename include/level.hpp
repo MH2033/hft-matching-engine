@@ -21,6 +21,8 @@ private:
 public:
     explicit Level(Price price) noexcept : LevelInfo(price) {}
 
+    const LevelInfo& getInfo() const noexcept { return *this; }
+
     Price getPrice() const noexcept { return price_; }
 
     Quantity getTotalQuantity() const noexcept { return tot_; }
