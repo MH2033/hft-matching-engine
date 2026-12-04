@@ -6,14 +6,20 @@
 
 #include "order.hpp"
 
-class Level {
-private:
+struct LevelInfo {
     Price price_;
     Quantity tot_ = 0;
+    std::size_t order_count = 0;
+
+    LevelInfo(Price price) : price_(price) {}
+};
+
+class Level : private LevelInfo {
+private:
     OrderPointers orders_;
 
 public:
-    explicit Level(Price price) noexcept : price_(price) {}
+    explicit Level(Price price) noexcept : LevelInfo(price) {}
 
     Price getPrice() const noexcept { return price_; }
 
