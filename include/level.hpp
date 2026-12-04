@@ -25,7 +25,7 @@ public:
 
     Quantity getTotalQuantity() const noexcept { return tot_; }
 
-    std::size_t getOrderCount() const noexcept { return orders_.size(); }
+    std::size_t getOrderCount() const noexcept { return order_count; }
 
     bool empty() const noexcept { return orders_.empty(); }
 
@@ -34,12 +34,14 @@ public:
     OrderPointers::iterator add(OrderPointer order) {
         tot_ += order->getRemainingQuantity();
         orders_.push_back(std::move(order));
+        ++order_count;
         return std::prev(orders_.end());
     }
 
     void remove(OrderPointers::iterator it) noexcept {
         tot_ -= (*it)->getRemainingQuantity();
         orders_.erase(it);
+        --order_count;
     }
 
     Quantity fillFront(Quantity quant) noexcept {
@@ -53,5 +55,6 @@ public:
     void popFront() noexcept {
         tot_ -= orders_.front()->getRemainingQuantity();
         orders_.pop_front();
+        --order_count;
     }
 };
