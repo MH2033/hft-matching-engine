@@ -76,3 +76,29 @@ OrderResult OrderBook::cancelOrder(Id order_id) {
     order_index_.erase(index_it);
     return {OrderStatus::Cancelled, {}};
 }
+
+OrderResult OrderBook::modifyOrder(Id order_id, Price new_price, Quantity new_quantity) {
+    auto index_it = order_index_.find(order_id);
+    if (index_it == order_index_.end() || new_quantity == 0)
+        return {OrderStatus::Rejected, {}};
+
+    const auto& order = *index_it->second;
+    Quantity filled = order->getInitQuantity() - order->getRemainingQuantity();
+    if (new_quantity <= filled)
+        return cancelOrder(order_id);
+
+    auto new_order = std::make_shared<Order>(order_id,
+                                             order->getOwner(),
+                                             order->getSide(),
+                                             new_quantity,
+                                             new_price,
+                                             order->getType(),
+                                             order->getTif());
+    new_order->fill(filled);
+    cancelOrder(order_id);
+
+    auto result = addOrder(std::move(new_order));
+    if (result.status == OrderStatus::Resting)
+        result.status = OrderStatus::Modified;
+    return result;
+}

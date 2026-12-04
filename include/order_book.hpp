@@ -38,6 +38,6 @@ private:
 
 public:
     OrderResult addOrder(OrderPointer order);
-    OrderResult modifyOrder(Id order_id);
+    OrderResult modifyOrder(Id order_id, Price new_price, Quantity new_quantity);
     OrderResult cancelOrder(Id order_id);
 };
