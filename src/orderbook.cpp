@@ -102,3 +102,11 @@ OrderResult OrderBook::modifyOrder(Id order_id, Price new_price, Quantity new_qu
         result.status = OrderStatus::Modified;
     return result;
 }
+
+std::optional<LevelInfo> OrderBook::getLevelInfo(Side side, std::size_t lvl) const {
+    const auto& levels = (side == Side::Bid) ? bids_ : asks_;
+    if (lvl >= levels.size())
+        return std::nullopt;
+
+    return std::next(levels.begin(), static_cast<std::ptrdiff_t>(lvl))->second.getInfo();
+}

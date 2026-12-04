@@ -1,6 +1,7 @@
 #pragma once
 #include <map>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <unordered_map>
 #include <vector>
@@ -37,7 +38,11 @@ private:
     void rest(OrderPointer order);
 
 public:
+    // Order manipulation
     OrderResult addOrder(OrderPointer order);
     OrderResult modifyOrder(Id order_id, Price new_price, Quantity new_quantity);
     OrderResult cancelOrder(Id order_id);
+
+    // L1, L2 info
+    std::optional<LevelInfo> getLevelInfo(Side side, std::size_t lvl) const;
 };
