@@ -8,7 +8,7 @@ class SPSCRingBuff {
 private:
     std::array<T, Cap> buff_;
     std::atomic<std::size_t> head_ = 0, tail_ = 0;
-    static constexpr std::size_t kMask_ = Caps - 1;
+    static constexpr std::size_t kMask_ = Cap - 1;
 
 public:
     bool push(const T& data) {

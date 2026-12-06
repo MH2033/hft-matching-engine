@@ -20,7 +20,8 @@ list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(ProjectOptions)
 include(Format)
 
-add_library(hft_core src/orderbook.cpp src/version.cpp)
+add_library(hft_core src/orderbook.cpp src/version.cpp
+    src/dispatcher.cpp)
 target_include_directories(hft_core PUBLIC include)
 hft_set_project_options(hft_core)
 
