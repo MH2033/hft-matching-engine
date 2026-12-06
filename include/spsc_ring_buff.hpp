@@ -21,7 +21,7 @@ public:
         return true;
     }
 
-    std::optional<T&> pop() {
+    std::optional<T> pop() {
         auto h = head_.load(std::memory_order_relaxed);
         if (h == tail_.load(std::memory_order_acquire))
             return std::nullopt;
