@@ -73,6 +73,7 @@ Each step is tagged `opt-N-<name>`. Check out a tag (e.g. `git checkout opt-0-ba
 |---|--------|--------|----------------------:|----:|----:|----:|------:|-------:|----:|
 | 0 | Baseline | `opt-0-baseline` | 6.45 | 331 | 472 | 1,600 | 4,546 | 173,617 | 329,452 |
 | 1 | Rehash-free order index, on-demand trade allocation | `opt-1-rehash-free-index` | 6.94 | 320 | 474 | 1,566 | 3,642 | 15,346 | 47,417 |
+| 2 | Direct-mapped order index, pre-faulted | `opt-2-direct-mapped-index` | 8.53 | 294 | 459 | 1,526 | 3,532 | 16,111 | 39,166 |
 
 ### 0. Baseline
 
@@ -90,6 +91,14 @@ An `operator new` counter run over the benchmark workload showed 3.5 heap alloca
 - The order index grows to about 40k orders and rehashed 7 times along the way. Each rehash moves every node at once. The book now reserves 65,536 slots up front.
 
 The big win is the tail. p99.99 was 14–17 µs in all five runs, against 158–256 µs in every baseline run: about 11x lower. Max dropped from about 330 µs to about 47 µs. The rehashes caused most of the old spikes. Throughput rose about 8%, and this build was ahead in every one of the five pairs of runs. p99.9 fell from 4.5 to 3.6 µs, and p50 to p99 barely moved. The reserve removal on its own was too noisy to measure separately.
+
+### 2. Direct-mapped order index, pre-faulted
+
+Order IDs are dense, so the `unordered_map` index became a `std::vector<std::optional<OrderPointers::iterator>>` indexed by ID. A cancel or modify is now a single array access: no hashing, no bucket-then-node pointer chase, and no node allocated for each resting order.
+
+The table is sized for 2^20 IDs and written in full when the book is built (`resize`, not `reserve`). The first version only reserved it, which left the first write to each 4 KB page to fault in the middle of the hot path. That build was 14% faster but pushed p99.99 from about 14 µs to 60–150 µs. Writing the table up front moves those page faults to startup. An ID past the table's size still works, but the table then grows during trading.
+
+Throughput rose 27% (6.69 → 8.53 M msgs/s in this session, ahead in all five pairs). p50 dropped from 324 to 294 ns, and p99.99 and max stayed where step 1 left them.
 
 ## Layout
 

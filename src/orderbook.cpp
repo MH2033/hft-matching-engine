@@ -31,7 +31,7 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
             order->fill(filled);
             trades.push_back({order->getId(), maker->getId(), level_price, filled, taker_side});
             if (maker->getRemainingQuantity() == 0) {
-                order_index_.erase(maker->getId());
+                order_index_[maker->getId()].reset();
                 level.popFront();
             }
         }
@@ -45,7 +45,7 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
 
 bool OrderBook::isValid(const Order& order) const {
     return order.getType() == OrderType::Limit && order.getRemainingQuantity() > 0 &&
-           !order_index_.contains(order.getId());
+           !isResting(order.getId());
 }
 
 OrderResult OrderBook::addGTC(OrderPointer order) {
@@ -85,31 +85,31 @@ void OrderBook::rest(OrderPointer order) {
     auto id = order->getId();
     auto price = order->getPrice();
     auto& level = book(order->getSide()).try_emplace(price, price).first->second;
-    order_index_.emplace(id, level.add(std::move(order)));
+    if (id >= order_index_.size())
+        order_index_.resize(std::size_t{id} + 1);
+    order_index_[id] = level.add(std::move(order));
 }
 
 OrderResult OrderBook::cancelOrder(Id order_id) {
-    auto index_it = order_index_.find(order_id);
-    if (index_it == order_index_.end())
+    if (!isResting(order_id))
         return {OrderStatus::Rejected, {}};
 
-    auto order_it = index_it->second;
+    auto order_it = *order_index_[order_id];
     auto& side = book((*order_it)->getSide());
     auto level_it = side.find((*order_it)->getPrice());
     level_it->second.remove(order_it);
     if (level_it->second.empty())
         side.erase(level_it);
 
-    order_index_.erase(index_it);
+    order_index_[order_id].reset();
     return {OrderStatus::Cancelled, {}};
 }
 
 OrderResult OrderBook::modifyOrder(Id order_id, Price new_price, Quantity new_quantity) {
-    auto index_it = order_index_.find(order_id);
-    if (index_it == order_index_.end() || new_quantity == 0)
+    if (!isResting(order_id) || new_quantity == 0)
         return {OrderStatus::Rejected, {}};
 
-    const auto& order = *index_it->second;
+    const auto& order = **order_index_[order_id];
     Quantity filled = order->getInitQuantity() - order->getRemainingQuantity();
     if (new_quantity <= filled)
         return cancelOrder(order_id);
