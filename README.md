@@ -63,21 +63,33 @@ Pin the threads to two separate physical cores (not SMT siblings) for steadier n
 
 ## Optimization log
 
-Every step below is measured the same way: `release` preset, default arguments (2M messages, 1M msgs/s for latency), pinned with `taskset -c 2,4`, 5 runs. Each column shows the median across the 5 runs. Latencies are submit → ack in nanoseconds.
+Every step below is measured the same way: `release` preset, default arguments (2M messages, 1M msgs/s for latency), pinned with `taskset -c 2,4`, with background apps closed. Each step's build is run 5 times, alternating with the build before it in the same session. Each column shows the median across the 5 runs. Latencies are submit → ack in nanoseconds.
 
 **Machine:** AMD Ryzen 9 5900HX (8C/16T), `performance` governor, GCC 15.2, Linux 7.0.
 
-| # | Change | Commit | Throughput (M msgs/s) | p50 | p90 | p99 | p99.9 | p99.99 | max |
+Each step is tagged `opt-N-<name>`. Check out a tag (e.g. `git checkout opt-0-baseline`) to build and re-run that step.
+
+| # | Change | Tag | Throughput (M msgs/s) | p50 | p90 | p99 | p99.9 | p99.99 | max |
 |---|--------|--------|----------------------:|----:|----:|----:|------:|-------:|----:|
-| 0 | Baseline | `170c8b4` | 5.94 | 350 | 755 | 2,076 | 12,233 | 541,631 | 689,721 |
+| 0 | Baseline | `opt-0-baseline` | 6.45 | 331 | 472 | 1,600 | 4,546 | 173,617 | 329,452 |
+| 1 | Rehash-free order index, on-demand trade allocation | `opt-1-rehash-free-index` | 6.94 | 320 | 474 | 1,566 | 3,642 | 15,346 | 47,417 |
 
 ### 0. Baseline
 
 This is the engine as described above: `shared_ptr` orders in a `std::list` per level, `std::map` price ladders, an `unordered_map` order index, and two 1024-slot SPSC queues.
 
-The median and p90 hold steady from run to run. From p99 onward the numbers swing widely. Two of the five runs had p99 above 200 µs, so treat the tail columns as noisy. The latency test sends at a fixed rate and measures from each message's scheduled send time. A single engine stall therefore also delays every message queued behind it, and that shows up in many samples.
+Up to p99.9 the numbers are steady from run to run. p99.99 and max are where the outliers show up. Background load (a music player, a browser) can push p99 from about 2 µs to over 150 µs, which is why steps are only ever compared in the same session. The latency test sends at a fixed rate and measures from each message's scheduled send time. A single engine stall therefore also delays every message queued behind it, and that shows up in many samples.
 
 On SMT siblings (`taskset -c 2,3`), p50 drops to about 230 ns and throughput rises to about 6.5M msgs/s, because the two threads share L1/L2 cache. Those runs aren't used in this table.
+
+### 1. Rehash-free order index, on-demand trade allocation
+
+An `operator new` counter run over the benchmark workload showed 3.5 heap allocations per add. Two of them could be removed without changing the design:
+
+- `matchAgainst` reserved room for 10 trades on every call, but 81% of adds don't trade. Without the reserve, the vector only allocates when a trade happens.
+- The order index grows to about 40k orders and rehashed 7 times along the way. Each rehash moves every node at once. The book now reserves 65,536 slots up front.
+
+The big win is the tail. p99.99 was 14–17 µs in all five runs, against 158–256 µs in every baseline run: about 11x lower. Max dropped from about 330 µs to about 47 µs. The rehashes caused most of the old spikes. Throughput rose about 8%, and this build was ahead in every one of the five pairs of runs. p99.9 fell from 4.5 to 3.6 µs, and p50 to p99 barely moved. The reserve removal on its own was too noisy to measure separately.
 
 ## Layout
 
