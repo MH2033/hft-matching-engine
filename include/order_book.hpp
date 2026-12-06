@@ -35,8 +35,12 @@ private:
 
     bool canFill(Side side, Price price, Quantity quantity) const noexcept;
     Trades matchAgainst(BookSide& opposite, const OrderPointer& order);
-    Trades matchLimit(OrderPointer order);
     void rest(OrderPointer order);
+
+    // addOrder helpers
+    bool isValid(const Order& order) const;
+    OrderResult addGTC(OrderPointer order);
+    OrderResult addFOK(OrderPointer order);
 
 public:
     // Order manipulation

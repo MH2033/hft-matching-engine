@@ -44,28 +44,42 @@ Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     return trades;
 }
 
-Trades OrderBook::matchLimit(OrderPointer order) {
-    Trades trades = matchAgainst(opposite(order->getSide()), order);
-
-    if (order->getRemainingQuantity() > 0)
-        rest(order);
-
-    return trades;
+bool OrderBook::isValid(const Order& order) const {
+    return order.getType() == OrderType::Limit && order.getRemainingQuantity() > 0 &&
+           !order_index_.contains(order.getId());
 }
 
-OrderResult OrderBook::addOrder(OrderPointer order) {
-    if (order->getType() != OrderType::Limit || order->getTif() != TimeInForce::GTC)
-        return {OrderStatus::Rejected, {}};
-    if (order->getRemainingQuantity() == 0 || order_index_.contains(order->getId()))
-        return {OrderStatus::Rejected, {}};
-
-    Trades trades = matchLimit(order);
+OrderResult OrderBook::addGTC(OrderPointer order) {
+    Trades trades = matchAgainst(opposite(order->getSide()), order);
 
     if (order->getRemainingQuantity() == 0)
         return {OrderStatus::Filled, std::move(trades)};
+
+    rest(order);
     if (trades.empty())
         return {OrderStatus::Resting, std::move(trades)};
     return {OrderStatus::PartiallyFilled, std::move(trades)};
+}
+
+OrderResult OrderBook::addFOK(OrderPointer order) {
+    if (!canFill(order->getSide(), order->getPrice(), order->getRemainingQuantity()))
+        return {OrderStatus::Cancelled, {}};
+
+    return {OrderStatus::Filled, matchAgainst(opposite(order->getSide()), order)};
+}
+
+OrderResult OrderBook::addOrder(OrderPointer order) {
+    if (!isValid(*order))
+        return {OrderStatus::Rejected, {}};
+
+    switch (order->getTif()) {
+    case TimeInForce::GTC:
+        return addGTC(std::move(order));
+    case TimeInForce::FOK:
+        return addFOK(std::move(order));
+    default:
+        return {OrderStatus::Rejected, {}};
+    }
 }
 
 void OrderBook::rest(OrderPointer order) {
