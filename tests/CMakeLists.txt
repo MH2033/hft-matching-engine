@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(hft_tests
     version_test.cpp
+    dispatcher_test.cpp
 )
 target_link_libraries(hft_tests PRIVATE hft_core GTest::gtest_main)
 hft_set_project_options(hft_tests)
