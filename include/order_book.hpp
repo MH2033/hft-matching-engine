@@ -33,6 +33,7 @@ private:
         return !book.key_comp()(taker_price, maker_price);
     }
 
+    bool canFill(Side side, Price price, Quantity quantity) const noexcept;
     Trades matchAgainst(BookSide& opposite, const OrderPointer& order);
     Trades matchLimit(OrderPointer order);
     void rest(OrderPointer order);

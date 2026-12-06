@@ -1,5 +1,19 @@
 #include "order_book.hpp"
 
+bool OrderBook::canFill(Side side, Price price, Quantity quantity) const noexcept {
+    const auto& opposite = (side == Side::Bid) ? asks_ : bids_;
+
+    for (const auto& [level_price, level] : opposite) {
+        if (!canMatch(opposite, price, level_price))
+            break;
+        if (level.getTotalQuantity() >= quantity)
+            return true;
+        quantity -= level.getTotalQuantity();
+    }
+
+    return false;
+}
+
 Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     Trades trades;
     trades.reserve(10);
