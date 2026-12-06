@@ -1,6 +1,7 @@
 #include "dispatcher.hpp"
 
 #include <immintrin.h>
+#include <pthread.h>
 
 Dispatcher::Dispatcher() : engine_([this](std::stop_token st) { run(st); }) {}
 
@@ -17,6 +18,8 @@ std::optional<ExecReport> Dispatcher::poll() {
 }
 
 void Dispatcher::run(std::stop_token st) {
+    pthread_setname_np(pthread_self(), "engine");
+
     while (!st.stop_requested()) {
         if (auto msg = message_queue_.pop())
             handle(*msg);
