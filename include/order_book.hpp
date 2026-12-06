@@ -43,6 +43,8 @@ private:
     OrderResult addFOK(OrderPointer order);
 
 public:
+    OrderBook() { order_index_.reserve(1 << 16); }
+
     // Order manipulation
     OrderResult addOrder(OrderPointer order);
     OrderResult modifyOrder(Id order_id, Price new_price, Quantity new_quantity);

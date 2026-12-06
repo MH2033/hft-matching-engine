@@ -16,7 +16,6 @@ bool OrderBook::canFill(Side side, Price price, Quantity quantity) const noexcep
 
 Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
     Trades trades;
-    trades.reserve(10);
     auto taker_side = order->getSide();
     auto taker_price = order->getPrice();
 
