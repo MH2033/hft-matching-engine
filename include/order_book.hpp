@@ -22,7 +22,7 @@ class OrderBook {
 private:
     BookSide bids_{PriceCompare{Side::Bid}};
     BookSide asks_{PriceCompare{Side::Ask}};
-    std::vector<std::optional<OrderPointers::iterator>> order_index_;
+    std::vector<std::optional<Orders::iterator>> order_index_;
 
     BookSide& book(Side side) noexcept { return side == Side::Bid ? bids_ : asks_; }
 
@@ -35,19 +35,19 @@ private:
     }
 
     bool canFill(Side side, Price price, Quantity quantity) const noexcept;
-    Trades matchAgainst(BookSide& opposite, const OrderPointer& order);
-    void rest(OrderPointer order);
+    Trades matchAgainst(BookSide& opposite, Order& order);
+    void rest(const Order& order);
 
     // addOrder helpers
     bool isValid(const Order& order) const;
-    OrderResult addGTC(OrderPointer order);
-    OrderResult addFOK(OrderPointer order);
+    OrderResult addGTC(Order& order);
+    OrderResult addFOK(Order& order);
 
 public:
     OrderBook() { order_index_.resize(1 << 20); }
 
     // Order manipulation
-    OrderResult addOrder(OrderPointer order);
+    OrderResult addOrder(Order order);
     OrderResult modifyOrder(Id order_id, Price new_price, Quantity new_quantity);
     OrderResult cancelOrder(Id order_id);
 

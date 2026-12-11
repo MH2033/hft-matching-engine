@@ -44,7 +44,7 @@ std::vector<ExecReport> run(const std::vector<Message>& msgs) {
 OrderResult apply(OrderBook& book, const Message& msg) {
     switch (msg.type) {
         case MessageType::Add:
-            return book.addOrder(std::make_shared<Order>(
+            return book.addOrder(Order(
                 msg.order_id, msg.owner, msg.side, msg.quantity, msg.price, msg.order_type, msg.tif));
         case MessageType::Cancel:
             return book.cancelOrder(msg.order_id);

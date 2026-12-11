@@ -14,24 +14,24 @@ bool OrderBook::canFill(Side side, Price price, Quantity quantity) const noexcep
     return false;
 }
 
-Trades OrderBook::matchAgainst(BookSide& opposite, const OrderPointer& order) {
+Trades OrderBook::matchAgainst(BookSide& opposite, Order& order) {
     Trades trades;
-    auto taker_side = order->getSide();
-    auto taker_price = order->getPrice();
+    auto taker_side = order.getSide();
+    auto taker_price = order.getPrice();
 
     auto level_it = opposite.begin();
-    while (level_it != opposite.end() && order->getRemainingQuantity() > 0) {
+    while (level_it != opposite.end() && order.getRemainingQuantity() > 0) {
         auto& [level_price, level] = *level_it;
         if (!canMatch(opposite, taker_price, level_price))
             break;
 
-        while (!level.empty() && order->getRemainingQuantity() > 0) {
+        while (!level.empty() && order.getRemainingQuantity() > 0) {
             const auto& maker = level.front();
-            Quantity filled = level.fillFront(order->getRemainingQuantity());
-            order->fill(filled);
-            trades.push_back({order->getId(), maker->getId(), level_price, filled, taker_side});
-            if (maker->getRemainingQuantity() == 0) {
-                order_index_[maker->getId()].reset();
+            Quantity filled = level.fillFront(order.getRemainingQuantity());
+            order.fill(filled);
+            trades.push_back({order.getId(), maker.getId(), level_price, filled, taker_side});
+            if (maker.getRemainingQuantity() == 0) {
+                order_index_[maker.getId()].reset();
                 level.popFront();
             }
         }
@@ -48,10 +48,10 @@ bool OrderBook::isValid(const Order& order) const {
            !isResting(order.getId());
 }
 
-OrderResult OrderBook::addGTC(OrderPointer order) {
-    Trades trades = matchAgainst(opposite(order->getSide()), order);
+OrderResult OrderBook::addGTC(Order& order) {
+    Trades trades = matchAgainst(opposite(order.getSide()), order);
 
-    if (order->getRemainingQuantity() == 0)
+    if (order.getRemainingQuantity() == 0)
         return {OrderStatus::Filled, std::move(trades)};
 
     rest(order);
@@ -60,34 +60,34 @@ OrderResult OrderBook::addGTC(OrderPointer order) {
     return {OrderStatus::PartiallyFilled, std::move(trades)};
 }
 
-OrderResult OrderBook::addFOK(OrderPointer order) {
-    if (!canFill(order->getSide(), order->getPrice(), order->getRemainingQuantity()))
+OrderResult OrderBook::addFOK(Order& order) {
+    if (!canFill(order.getSide(), order.getPrice(), order.getRemainingQuantity()))
         return {OrderStatus::Cancelled, {}};
 
-    return {OrderStatus::Filled, matchAgainst(opposite(order->getSide()), order)};
+    return {OrderStatus::Filled, matchAgainst(opposite(order.getSide()), order)};
 }
 
-OrderResult OrderBook::addOrder(OrderPointer order) {
-    if (!isValid(*order))
+OrderResult OrderBook::addOrder(Order order) {
+    if (!isValid(order))
         return {OrderStatus::Rejected, {}};
 
-    switch (order->getTif()) {
+    switch (order.getTif()) {
     case TimeInForce::GTC:
-        return addGTC(std::move(order));
+        return addGTC(order);
     case TimeInForce::FOK:
-        return addFOK(std::move(order));
+        return addFOK(order);
     default:
         return {OrderStatus::Rejected, {}};
     }
 }
 
-void OrderBook::rest(OrderPointer order) {
-    auto id = order->getId();
-    auto price = order->getPrice();
-    auto& level = book(order->getSide()).try_emplace(price, price).first->second;
+void OrderBook::rest(const Order& order) {
+    auto id = order.getId();
+    auto price = order.getPrice();
+    auto& level = book(order.getSide()).try_emplace(price, price).first->second;
     if (id >= order_index_.size())
         order_index_.resize(std::size_t{id} + 1);
-    order_index_[id] = level.add(std::move(order));
+    order_index_[id] = level.add(order);
 }
 
 OrderResult OrderBook::cancelOrder(Id order_id) {
@@ -95,8 +95,8 @@ OrderResult OrderBook::cancelOrder(Id order_id) {
         return {OrderStatus::Rejected, {}};
 
     auto order_it = *order_index_[order_id];
-    auto& side = book((*order_it)->getSide());
-    auto level_it = side.find((*order_it)->getPrice());
+    auto& side = book(order_it->getSide());
+    auto level_it = side.find(order_it->getPrice());
     level_it->second.remove(order_it);
     if (level_it->second.empty())
         side.erase(level_it);
@@ -110,18 +110,18 @@ OrderResult OrderBook::modifyOrder(Id order_id, Price new_price, Quantity new_qu
         return {OrderStatus::Rejected, {}};
 
     const auto& order = **order_index_[order_id];
-    Quantity filled = order->getInitQuantity() - order->getRemainingQuantity();
+    Quantity filled = order.getInitQuantity() - order.getRemainingQuantity();
     if (new_quantity <= filled)
         return cancelOrder(order_id);
 
-    auto new_order = std::make_shared<Order>(order_id,
-                                             order->getOwner(),
-                                             order->getSide(),
-                                             new_quantity,
-                                             new_price,
-                                             order->getType(),
-                                             order->getTif());
-    new_order->fill(filled);
+    Order new_order(order_id,
+                    order.getOwner(),
+                    order.getSide(),
+                    new_quantity,
+                    new_price,
+                    order.getType(),
+                    order.getTif());
+    new_order.fill(filled);
     cancelOrder(order_id);
 
     auto result = addOrder(std::move(new_order));

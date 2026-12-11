@@ -16,7 +16,7 @@ struct LevelInfo {
 
 class Level : private LevelInfo {
 private:
-    OrderPointers orders_;
+    Orders orders_;
 
 public:
     explicit Level(Price price) noexcept : LevelInfo(price) {}
@@ -31,31 +31,31 @@ public:
 
     bool empty() const noexcept { return orders_.empty(); }
 
-    const OrderPointer& front() const noexcept { return orders_.front(); }
+    const Order& front() const noexcept { return orders_.front(); }
 
-    OrderPointers::iterator add(OrderPointer order) {
-        tot_ += order->getRemainingQuantity();
-        orders_.push_back(std::move(order));
+    Orders::iterator add(const Order& order) {
+        tot_ += order.getRemainingQuantity();
+        orders_.push_back(order);
         ++order_count;
         return std::prev(orders_.end());
     }
 
-    void remove(OrderPointers::iterator it) noexcept {
-        tot_ -= (*it)->getRemainingQuantity();
+    void remove(Orders::iterator it) noexcept {
+        tot_ -= it->getRemainingQuantity();
         orders_.erase(it);
         --order_count;
     }
 
     Quantity fillFront(Quantity quant) noexcept {
         auto& order = orders_.front();
-        Quantity filled = std::min(quant, order->getRemainingQuantity());
-        order->fill(filled);
+        Quantity filled = std::min(quant, order.getRemainingQuantity());
+        order.fill(filled);
         tot_ -= filled;
         return filled;
     }
 
     void popFront() noexcept {
-        tot_ -= orders_.front()->getRemainingQuantity();
+        tot_ -= orders_.front().getRemainingQuantity();
         orders_.pop_front();
         --order_count;
     }

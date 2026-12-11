@@ -34,13 +34,13 @@ void Dispatcher::run(std::stop_token st) {
 void Dispatcher::handle(const Message& msg) {
     switch (msg.type) {
         case MessageType::Add:
-            report(book_.addOrder(std::make_shared<Order>(msg.order_id,
-                                                          msg.owner,
-                                                          msg.side,
-                                                          msg.quantity,
-                                                          msg.price,
-                                                          msg.order_type,
-                                                          msg.tif)),
+            report(book_.addOrder(Order(msg.order_id,
+                                        msg.owner,
+                                        msg.side,
+                                        msg.quantity,
+                                        msg.price,
+                                        msg.order_type,
+                                        msg.tif)),
                    msg.seq);
             break;
         case MessageType::Cancel:
