@@ -63,7 +63,7 @@ Pin the threads to two separate physical cores (not SMT siblings) for steadier n
 
 ## Optimization log
 
-Every step below is measured the same way: `release` preset, default arguments (2M messages, 1M msgs/s for latency), pinned with `taskset -c 2,4`, with background apps closed. Each step's build is run 5 times, alternating with the build before it in the same session. Each column shows the median across the 5 runs. Latencies are submit → ack in nanoseconds.
+Every step below uses the `release` preset with default arguments (2M messages, 1M msgs/s for latency), pinned with `taskset -c 2,4`, with background apps closed. Steps 0–2 were each run 5 times, alternating with the build before them in the same session. Steps 3 and 4 were each run 10 times, one after the other in the same session, without alternating. Each column shows the median across the runs. Latencies are submit → ack in nanoseconds.
 
 **Machine:** AMD Ryzen 9 5900HX (8C/16T), `performance` governor, GCC 15.2, Linux 7.0.
 
@@ -74,7 +74,8 @@ Each step is tagged `opt-N-<name>`. Check out a tag (e.g. `git checkout opt-0-ba
 | 0 | Baseline | `opt-0-baseline` | 6.45 | 331 | 472 | 1,600 | 4,546 | 173,617 | 329,452 |
 | 1 | Rehash-free order index, on-demand trade allocation | `opt-1-rehash-free-index` | 6.94 | 320 | 474 | 1,566 | 3,642 | 15,346 | 47,417 |
 | 2 | Direct-mapped order index, pre-faulted | `opt-2-direct-mapped-index` | 8.53 | 294 | 459 | 1,526 | 3,532 | 16,111 | 39,166 |
-| 3 | Orders stored by value, no `shared_ptr` refcounting | `opt-3-no-shared-ptr` | 9.29 | 303 | 478 | 1,402 | 3,340 | 15,192 | 44,703 |
+| 3 | Orders stored by value, no `shared_ptr` refcounting | `opt-3-no-shared-ptr` | 8.75 | 313 | 483 | 1,359 | 3,348 | 11,226 | 30,977 |
+| 4 | SPSC head and tail on separate cache lines | `opt-4-spsc-false-sharing` | 9.08 | 296 | 457 | 1,401 | 3,298 | 13,453 | 48,110 |
 
 ### 0. Baseline
 
@@ -105,7 +106,13 @@ Throughput rose 27% (6.69 → 8.53 M msgs/s in this session, ahead in all five p
 
 Each level was a `std::list<std::shared_ptr<Order>>`, so every resting order cost two allocations (the `make_shared` block and the list node), atomic reference counting on every copy, and an extra pointer hop to reach the order from its node. Nothing outside the book ever held on to an order, so the shared ownership bought nothing. Levels now store `Order` by value in a `std::list<Order>`: one allocation per order, the order sits inside its list node, and no atomics.
 
-Throughput rose 14% (8.12 → 9.29 M msgs/s in this session, ahead in all five pairs). p90 fell from 546 to 478 ns and p99 from 1,505 to 1,402 ns. p99.9 and up stayed within run-to-run noise of step 2.
+Measured against step 2 (5 runs each, alternating), throughput rose 14% (8.12 → 9.29 M msgs/s, ahead in all five pairs). p90 fell from 546 to 478 ns and p99 from 1,505 to 1,402 ns. p99.9 and up stayed within run-to-run noise of step 2. The row above comes from a later 10-run session alongside step 4, where this build reached 8.75 M msgs/s.
+
+### 4. SPSC head and tail on separate cache lines
+
+`perf` showed `submit` and `poll` taking 23% of the producer thread's samples, almost all of it on the loads of the queue's `head_` and `tail_`. The two atomics sat on the same cache line, so each push by the producer and each pop by the engine took the line away from the other core. Each index now gets its own 64-byte line (`alignas(64)`).
+
+This step was measured differently from the others: 10 runs of this build, then 10 runs of step 3, in the same session and without alternating. Step 3's row was re-measured this way to match. Throughput rose 4% and p50 and p90 fell 5%, but p99.99 rose from 11.2 to 13.5 µs. Two of this build's 10 runs spiked above 100 µs at p99.99, while none of step 3's did.
 
 ## Layout
 
